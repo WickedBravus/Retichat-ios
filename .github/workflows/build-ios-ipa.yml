@@ -1,0 +1,130 @@
+name: Build Retichat iOS IPA (RNS 1.6.2 + LXMF 1.3.2)
+
+on:
+  workflow_dispatch:
+    inputs:
+      rns_branch:
+        description: "WickedBravus/Reticulum-rust branch or tag"
+        required: true
+        default: "rns-1.6.2"
+      lxmf_branch:
+        description: "WickedBravus/LXMF-rust branch or tag"
+        required: true
+        default: "lxmf-1.3.2"
+      deployment_target:
+        description: "iOS deployment target"
+        required: true
+        default: "17.6"
+
+jobs:
+  build-ios-ipa:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout sibling repositories (Retichat-ios, Reticulum-rust, LXMF-rust, app-links)
+        uses: actions/checkout@v4
+        with:
+          path: Retichat-ios
+
+      - name: Checkout WickedBravus/Reticulum-rust
+        uses: actions/checkout@v4
+        with:
+          repository: WickedBravus/Reticulum-rust
+          ref: ${{ inputs.rns_branch || 'rns-1.6.2' }}
+          path: Reticulum-rust
+
+      - name: Checkout WickedBravus/LXMF-rust
+        uses: actions/checkout@v4
+        with:
+          repository: WickedBravus/LXMF-rust
+          ref: ${{ inputs.lxmf_branch || 'lxmf-1.3.2' }}
+          path: LXMF-rust
+
+      - name: Checkout jrl290/app-links
+        uses: actions/checkout@v4
+        with:
+          repository: jrl290/app-links
+          path: app-links
+
+      - name: Install Rust toolchain & iOS arm64 target
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup target add aarch64-apple-ios
+          rustc --version
+          cargo --version
+
+      - name: Cache Cargo registry & iOS target artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            Retichat-ios/rust/retichat-ffi/target
+          key: ${{ runner.os }}-ios-arm64-${{ hashFiles('Retichat-ios/rust/retichat-ffi/Cargo.toml', 'Reticulum-rust/Cargo.toml', 'LXMF-rust/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-ios-arm64-
+
+      - name: Build unsigned iOS Release app (links RNS 1.6.2 + LXMF 1.3.2 via xcode_build_rust.sh)
+        working-directory: Retichat-ios
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          xcodebuild -version
+          chmod +x xcode_build_rust.sh
+          xcodebuild \
+            -project Retichat.xcodeproj \
+            -scheme Retichat \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            IPHONEOS_DEPLOYMENT_TARGET="${{ inputs.deployment_target || '17.6' }}" \
+            ENABLE_USER_SCRIPT_SANDBOXING=NO \
+            DEVELOPMENT_TEAM="" \
+            CODE_SIGN_STYLE=Manual \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package Retichat-full-unsigned.ipa and Retichat-sideload-free.ipa
+        working-directory: Retichat-ios
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/Retichat.app"
+          test -d "$APP_PATH"
+          mkdir -p dist
+
+          # 1. Full unsigned IPA (includes NotificationService.appex for paid Apple Dev / signing services)
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/Retichat.app
+          zip -qry dist/Retichat-full-unsigned.ipa Payload
+
+          # 2. Free-Apple-ID sideload IPA (strips NotificationService.appex so SideStore/Sideloadly
+          #    do not fail on APNs push extension or the 3-App-ID free-account limit)
+          rm -rf Payload/Retichat.app/PlugIns/NotificationService.appex
+          zip -qry dist/Retichat-sideload-free.ipa Payload
+          rm -rf Payload
+          ls -lh dist/
+
+      - name: Upload Retichat-sideload-free.ipa (SideStore / Sideloadly - Free Apple ID)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Retichat-sideload-free-ipa
+          path: Retichat-ios/dist/Retichat-sideload-free.ipa
+          retention-days: 30
+
+      - name: Upload Retichat-full-unsigned.ipa (Paid Apple Dev / Signing Service)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Retichat-full-unsigned-ipa
+          path: Retichat-ios/dist/Retichat-full-unsigned.ipa
+          retention-days: 30
