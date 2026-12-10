@@ -2327,7 +2327,7 @@ mod distro_send_tests {
         let key_ptr = retichat_distro_generate(&mut key_len);
         assert!(!key_ptr.is_null() && key_len == 64, "distro key generation");
         let key = unsafe { std::slice::from_raw_parts(key_ptr, key_len as usize).to_vec() };
-        rns_free_bytes(key_ptr, key_len);
+        unsafe { rns_free_bytes(key_ptr, key_len) };
 
         let handle = retichat_identity_from_bytes(key.as_ptr(), key.len() as u32);
         assert_ne!(handle, 0, "identity_from_bytes on a distro private key");
@@ -2565,7 +2565,7 @@ mod distro_outbox_bridge_tests {
     fn take(ptr: *mut u8, len: u32) -> Vec<u8> {
         assert!(!ptr.is_null(), "NULL result: {:?}", rns::take_error());
         let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize).to_vec() };
-        rns_free_bytes(ptr, len);
+        unsafe { rns_free_bytes(ptr, len) };
         bytes
     }
 
@@ -2893,7 +2893,10 @@ mod distro_outbox_bridge_tests {
             rmpv::Value::from(256),
             rmpv::Value::from(10_240),
             rmpv::Value::Array(vec![rmpv::Value::from(cost), rmpv::Value::from(3), rmpv::Value::from(18)]),
-            rmpv::Value::Map(Vec::new()),
+            rmpv::Value::Map(vec![
+                (rmpv::Value::from(lxmf_rust::lxmf::PN_META_IMPL_NAME), rmpv::Value::Binary(b"lxmd".to_vec())),
+                (rmpv::Value::from(lxmf_rust::lxmf::PN_META_VERSION), rmpv::Value::Binary(b"1.3.2".to_vec())),
+            ]),
         ]);
         let mut out = Vec::new();
         rmpv::encode::write_value(&mut out, &value).unwrap();
@@ -3307,9 +3310,9 @@ mod repeated_keys_bridge_tests {
                 assert!(element_error.unwrap_or_default().contains(why), "{name}: the group unpack's error");
             } else {
                 assert!(!unwrapped.is_null() && len > 0, "{name}: unwrapped ({unwrap_error:?})");
-                rns_free_bytes(unwrapped, len);
+                unsafe { rns_free_bytes(unwrapped, len) };
                 assert!(!element.is_null(), "{name}: unpacked ({element_error:?})");
-                rns_free_bytes(element, element_len);
+                unsafe { rns_free_bytes(element, element_len) };
             }
         }
         assert_eq!(refusals, 22 + 15 + 6);

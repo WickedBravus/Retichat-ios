@@ -130,7 +130,7 @@ pub fn pack_message(msg: &Arc<Mutex<LXMessage>>) -> Result<Vec<u8>, String> {
 /// has not been heard, or carries no valid cost.
 pub fn node_stamp_cost(app_data: Option<&[u8]>) -> Result<u32, String> {
     match lxmf_rust::lxmf::pn_stamp_cost_from_app_data(app_data) {
-        Some(cost) if (0..=MAX_STAMP_COST).contains(&cost) => Ok(cost as u32),
+        Some(cost) if cost.is_finite() && (0.0..=(MAX_STAMP_COST as f64)).contains(&cost) => Ok(cost.ceil() as u32),
         Some(cost) => Err(format!("the propagation node asks a stamp cost of {cost}, which is not one")),
         None => Err("the propagation node's stamp cost is not known: its announce has not been heard".to_string()),
     }
@@ -426,7 +426,10 @@ mod tests {
             Value::from(256),
             Value::from(10_240),
             Value::Array(vec![Value::from(cost), Value::from(3), Value::from(18)]),
-            Value::Map(Vec::new()),
+            Value::Map(vec![
+                (Value::from(lxmf_rust::lxmf::PN_META_IMPL_NAME), Value::Binary(b"lxmd".to_vec())),
+                (Value::from(lxmf_rust::lxmf::PN_META_VERSION), Value::Binary(b"1.3.2".to_vec())),
+            ]),
         ]);
         let mut out = Vec::new();
         rmpv::encode::write_value(&mut out, &value).unwrap();
@@ -491,7 +494,7 @@ mod tests {
 
     #[test]
     fn a_free_node_still_gets_a_stamp_and_two_uploads_differ_but_carry_one_message() {
-        let (distro, hash, mut msg) = distro_message("sent text");
+        let (distro, hash, msg) = distro_message("sent text");
         let packed = pack_message(&Arc::new(Mutex::new(msg))).unwrap();
         let key = distro.get_public_key().unwrap();
         let a = build_propagation_upload(&key, &packed, 0).unwrap();
@@ -636,7 +639,7 @@ mod tests {
         assert_eq!(&data[data.len() - 32..], &stamp[..], "the sender's stamp, unchanged");
 
         // The node's cost rose above the stamp: a new one, at the new cost.
-        let cost = value + 1;
+        let cost = value.floor() as u32 + 1;
         let restamped = build_direct_upload(&key, &sealed.sealed, &stamp, cost).unwrap();
         let (_, data) = sealed_parts(&restamped);
         assert_eq!(&data[..data.len() - 32], &sealed.sealed[..]);

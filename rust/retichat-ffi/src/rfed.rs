@@ -260,7 +260,7 @@ pub fn rfed_carrier(node_identity: &[u8], stamp_cost: u32) -> PropagationCarrier
     let node_link = rfed::link_address(node_identity);
     PropagationCarrier {
         node: rfed::propagation_address(node_identity).to_vec(),
-        stamp_cost,
+        stamp_cost: stamp_cost.into(),
         upload: Arc::new(move |pdata: Vec<u8>, done: UploadDone| {
             rfed::carry_upload(
                 &node_link,
