@@ -530,7 +530,7 @@ func anOwedMessageIsSealedOnceAndEveryUploadOfItIsLxmfsTwoElements() {
                 && owe.contains("sealed: sealed?.sealed, syncSig: sealed?.syncSig))"),
               "\(name): both kinds are owed with their seal, in the one owe")
     }
-    let build = body(runtime, "nonisolated(nonsending) func build(_ entry: OwedEntry)", "func upEdgeMark()")
+    let build = body(runtime, "func build(_ entry: OwedEntry)", "func upEdgeMark()")
     check(build.contains("let how = UploadBuild.of(entry)"), "the build asks only whether the entry is sealed")
     check(build.contains("propagationBuildSealedUpload(distroPublicKey: key, sealed: sealed, node: node)")
             && count(build, "propagationBuildSealedUpload(") == 1 && count(build, "propagationBuildUpload(") == 1,

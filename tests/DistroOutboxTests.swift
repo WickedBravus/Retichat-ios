@@ -68,7 +68,7 @@ let parked = Locked(0)
 final class Gate: @unchecked Sendable {
     private let state = Locked<(open: Bool, cont: CheckedContinuation<Void, Never>?)>((false, nil))
 
-    nonisolated(nonsending) func wait() async {
+    func wait() async {
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
             let resumeNow = state.with { s -> Bool in
                 if s.open { return true }
@@ -103,9 +103,9 @@ final class FakeStore: OutboxStore, @unchecked Sendable {
     var held: [OwedEntry] { rows.with { $0.map(\.entry) } }
     func has(_ id: String) -> Bool { rows.with { $0.contains { $0.id == id } } }
 
-    nonisolated(nonsending) func loadAll() async -> [OwedEntry] { held }
+    func loadAll() async -> [OwedEntry] { held }
 
-    nonisolated(nonsending) func put(_ entry: OwedEntry) async -> Bool {
+    func put(_ entry: OwedEntry) async -> Bool {
         if refuse.with({ $0 }) { return false }
         rows.with { r in
             r.removeAll { $0.id == entry.id }
@@ -114,11 +114,11 @@ final class FakeStore: OutboxStore, @unchecked Sendable {
         return true
     }
 
-    nonisolated(nonsending) func remove(id: String, msgHash: String) async {
+    func remove(id: String, msgHash: String) async {
         rows.with { r in r.removeAll { $0.id == id && $0.entry.msgHash == msgHash } }
     }
 
-    nonisolated(nonsending) func removeId(_ id: String) async throws {
+    func removeId(_ id: String) async throws {
         if refuseRemoval.with({ $0 }) { throw Refused() }
         rows.with { r in r.removeAll { $0.id == id } }
     }
@@ -204,7 +204,7 @@ final class FakePort: PropagationPort, @unchecked Sendable {
 
     func held() -> HeldLink? { current }
 
-    nonisolated(nonsending) func build(_ entry: OwedEntry) async throws -> Data {
+    func build(_ entry: OwedEntry) async throws -> Data {
         let gate = state.with { s -> Gate? in
             s.builds.append(entry)
             return s.gates.isEmpty ? nil : s.gates.removeFirst()

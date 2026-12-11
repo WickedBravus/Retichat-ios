@@ -223,16 +223,16 @@ nonisolated protocol UploadSink: AnyObject, Sendable {
 
 /// Where owed entries are kept across a restart (SwiftData).
 nonisolated protocol OutboxStore: Sendable {
-    nonisolated(nonsending) func loadAll() async -> [OwedEntry]
+    func loadAll() async -> [OwedEntry]
 
     /// Keep `entry`, replacing the one under its id. False when storage refused it.
-    nonisolated(nonsending) func put(_ entry: OwedEntry) async -> Bool
+    func put(_ entry: OwedEntry) async -> Bool
 
     /// The message `msgHash` under `id` is owed no more; a later one under the same id stays.
-    nonisolated(nonsending) func remove(id: String, msgHash: String) async
+    func remove(id: String, msgHash: String) async
 
     /// Whatever is under `id`: a replaced message when the write of its replacement was refused.
-    nonisolated(nonsending) func removeId(_ id: String) async throws
+    func removeId(_ id: String) async throws
 }
 
 /// The propagation link and the uploads on it (the C bridge).
@@ -244,7 +244,7 @@ nonisolated protocol PropagationPort: Sendable {
     /// `OwedEntry.distroKey` and no other key, or its stored sealed bytes
     /// (`UploadBuild`), stamped for the node. Suspends while the stamp is mined;
     /// throws when it cannot be built.
-    nonisolated(nonsending) func build(_ entry: OwedEntry) async throws -> Data
+    func build(_ entry: OwedEntry) async throws -> Data
 
     /// Hand `upload` to the held ACTIVE link. Nil when it did not leave (no
     /// active link, or it could not be queued): `sink` is then never called.

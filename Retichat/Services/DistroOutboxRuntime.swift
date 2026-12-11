@@ -122,7 +122,7 @@ nonisolated final class FFIPropagationPort: PropagationPort, @unchecked Sendable
     /// kinds are sealed (James, 2026-10-10, Q1), so a sent copy owed to a distro the device
     /// has since given up still goes sealed. An entry owed without a seal is built the legacy
     /// way.
-    nonisolated(nonsending) func build(_ entry: OwedEntry) async throws -> Data {
+    func build(_ entry: OwedEntry) async throws -> Data {
         guard let node = node() else { throw DistroOutboxFailure(message: "no propagation node is configured") }
         guard let key = Data(hexString: entry.distroKey), key.count == 64 else {
             throw DistroOutboxFailure(message: "the distro's key is not 64 bytes of hex")

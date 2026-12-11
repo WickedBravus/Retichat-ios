@@ -28,6 +28,7 @@
 import Foundation
 import UIKit
 
+@MainActor
 final class RfedCollect {
     private let repository: ChatRepository
     private let channelClient: RfedChannelClient

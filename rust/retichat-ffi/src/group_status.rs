@@ -410,6 +410,7 @@ pub fn decode_elements(flat: &[u8]) -> Result<Vec<Vec<u8>>, String> {
 }
 
 /// [`decode_elements`]' inverse (the tests, and the layout Swift writes).
+#[cfg(test)]
 pub fn encode_elements(elements: &[Vec<u8>]) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend_from_slice(&(elements.len() as u32).to_be_bytes());

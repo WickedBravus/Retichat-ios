@@ -210,7 +210,7 @@ nonisolated final class SwiftDataOutboxStore: OutboxStore, @unchecked Sendable {
         return seq!
     }
 
-    nonisolated(nonsending) func loadAll() async -> [OwedEntry] {
+    func loadAll() async -> [OwedEntry] {
         await onQueue { store in
             let ctx = store.ctx()
             let rows = (try? ctx.fetch(FetchDescriptor<DistroOutboxEntity>(sortBy: [SortDescriptor(\.seq)]))) ?? []
@@ -219,7 +219,7 @@ nonisolated final class SwiftDataOutboxStore: OutboxStore, @unchecked Sendable {
         }
     }
 
-    nonisolated(nonsending) func put(_ entry: OwedEntry) async -> Bool {
+    func put(_ entry: OwedEntry) async -> Bool {
         await onQueue { store in
             let ctx = store.ctx()
             let id = entry.id
@@ -240,7 +240,7 @@ nonisolated final class SwiftDataOutboxStore: OutboxStore, @unchecked Sendable {
         }
     }
 
-    nonisolated(nonsending) func remove(id: String, msgHash: String) async {
+    func remove(id: String, msgHash: String) async {
         await onQueue { store in
             let ctx = store.ctx()
             if let row = (try? ctx.fetch(FetchDescriptor<DistroOutboxEntity>(predicate: #Predicate { $0.id == id })))?.first,
@@ -251,7 +251,7 @@ nonisolated final class SwiftDataOutboxStore: OutboxStore, @unchecked Sendable {
         }
     }
 
-    nonisolated(nonsending) func removeId(_ id: String) async throws {
+    func removeId(_ id: String) async throws {
         let failure: String? = await onQueue { store in
             let ctx = store.ctx()
             do {
